@@ -1,0 +1,41 @@
+{
+  // Cloudflare Worker settings. Edit the two lines marked CHANGE ME, then run: npm run cf:deploy
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cheap-api",
+  "main": ".open-next/worker.js",
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "routes": [{ "pattern": "apiproton.com/*", "zone_name": "apiproton.com" }],
+  "preview_urls": false,
+  "workers_dev": true,
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cheap-api",
+      // CHANGE ME: paste the database_id printed by: npx wrangler d1 create cheap-api
+      "database_id": "8fec0c0e-405d-48e5-b2ea-c44b24cad49e",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // CHANGE ME: your public https address, for example https://cheap-api.your-subdomain.workers.dev
+    // (or your own domain). Payment return links and emails use it.
+    "APP_URL": "https://apiproton.com",
+    "PLAYGROUND_ALLOWED_ORIGINS": "https://cheap-api.atulatul8873.workers.dev",
+    "ADMIN_PATH": "ops-7q4m2",
+    "DATABASE_URL": "d1",
+    "UPSTREAM_MODE": "live",
+    "BILLING_TRAFFIC": "enabled",
+    "BILLING_MODEL_CONTRACTS": "{\"gpt-6-sol\":{\"chat\":{\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"gpt-6-sol\",\"inputTokens\":16384,\"maxOutputTokens\":1024,\"outputField\":\"max_tokens\"},\"responses\":{\"inputTokens\":16384,\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"gpt-6-sol\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024}},\"gpt-6.2-sol\":{\"chat\":{\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"gpt-6.2-sol\",\"inputTokens\":16384,\"maxOutputTokens\":1024,\"outputField\":\"max_tokens\"},\"responses\":{\"inputTokens\":16384,\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"gpt-6.2-sol\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024}},\"grok-4.6\":{\"chat\":{\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"grok-4.6\",\"inputTokens\":16384,\"maxOutputTokens\":1024,\"outputField\":\"max_tokens\"}},\"gpt-6.2-astra\":{\"responses\":{\"inputTokens\":16384,\"baseUrl\":\"https://codex-relay.codes/v1\",\"upstreamModel\":\"gpt-6.2-astra\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024,\"functionTools\":true},\"chat\":{\"upstreamModel\":\"gpt-6.2-astra\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024,\"baseUrl\":\"https://codex-relay.codes/v1\",\"inputTokens\":16384,\"outputField\":\"max_tokens\",\"functionTools\":true}},\"claude-fable-5-1\":{\"chat\":{\"upstreamModel\":\"claude-fable-5-1\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024,\"baseUrl\":\"https://codex-relay.codes/v1\",\"inputTokens\":16384,\"outputField\":\"max_tokens\"}},\"claude-fable-5-2\":{\"chat\":{\"upstreamModel\":\"claude-fable-5-2\",\"providerId\":\"cmxabonwo0000we1o88bxdd83\",\"maxOutputTokens\":1024,\"baseUrl\":\"https://codex-relay.codes/v1\",\"inputTokens\":16384,\"outputField\":\"max_tokens\"}},\"deepseek-v4.1-flash-abliterated\":{\"chat\":{\"upstreamModel\":\"deepseek-v4.1-flash-abliterated\",\"providerId\":\"cmxawv0cj0003ta1kolju6q8f\",\"maxOutputTokens\":1024,\"baseUrl\":\"https://lutheos.com/\",\"inputTokens\":16384,\"outputField\":\"max_tokens\"}},\"glm-5.3-abliterated\":{\"chat\":{\"upstreamModel\":\"glm-5.3-abliterated\",\"providerId\":\"cmxawv0cj0003ta1kolju6q8f\",\"maxOutputTokens\":1024,\"baseUrl\":\"https://lutheos.com/\",\"inputTokens\":16384,\"outputField\":\"max_tokens\"}}}",
+    "PAYMENTS_MODE": "nowpayments"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
+

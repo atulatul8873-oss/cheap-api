@@ -1,0 +1,305 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String    @id @default(cuid())
+  email                  String    @unique
+  mustChangePassword     Boolean   @default(false)
+  passwordHash           String
+  name                   String
+  role                   String    @default("USER")
+  /// Micro-dollars. 1 USD = 1_000_000.
+  balanceCredits         Int       @default(0)
+  /// Micro-dollars waiting to be claimed.
+  referralBalance        Int       @default(0)
+  /// Micro-dollars earned from referrals.
+  referralEarnedCredits  Int       @default(0)
+  banned                 Boolean   @default(false)
+  theme                  String    @default("dark")
+  referralCode           String    @unique
+  referredById           String?
+  referredBy             User?     @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals              User[]    @relation("Referrals")
+  referralBonusPaid      Boolean   @default(false)
+  signupIp               String?
+  lastIp                 String?
+  emailVerifiedAt        DateTime?
+  totpSecret             String?
+  totpEnabled            Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  keys                   ApiKey[]
+  emailTokens            EmailToken[]
+  requests               RequestLog[]
+  payments               Payment[]
+  tickets                Ticket[]
+  messages               TicketMessage[]
+  sessions               Session[]
+  promoRedemptions       PromoRedemption[]
+
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  kind      String   @default("customer")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model ApiKey {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  keyHash           String       @unique
+  prefix            String
+  last4             String
+  /// Micro-dollars. Null means no cap.
+  spendLimitCredits Int?
+  /// Micro-dollars already billed to this key.
+  spentCredits      Int          @default(0)
+  expiresAt         DateTime?
+  allowedModels     String       @default("[]")
+  revoked           Boolean      @default(false)
+  lastUsedAt        DateTime?
+  createdAt         DateTime     @default(now())
+  requests          RequestLog[]
+
+  @@index([userId, revoked])
+}
+
+model Provider {
+  id        String          @id @default(cuid())
+  name      String
+  slug      String          @unique
+  kind      String
+  baseUrl   String
+  apiKey    String          @default("")
+  keyCursor Int             @default(0)
+  enabled   Boolean         @default(true)
+  models    Model[]
+  keys      ProviderKey[]
+  fallbacks ModelFallback[]
+}
+
+model ProviderKey {
+  id          String   @id @default(cuid())
+  providerId  String
+  provider    Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  label       String   @default("key")
+  /// AES-256-GCM ciphertext. Never send this to the browser.
+  apiKey      String
+  /// SHA-256 of the plaintext. Safe to show. Not the key.
+  fingerprint String   @default("")
+  last4       String   @default("")
+  /// Example: sk-••••ab12. Computed when the key is saved.
+  mask        String   @default("")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([providerId])
+}
+
+model Model {
+  id                      String   @id @default(cuid())
+  providerId              String
+  provider                Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  publicName              String   @unique
+  upstreamName            String
+  task                    String   @default("chat")
+  inputPricePerM          Float
+  outputPricePerM         Float
+  /// Customer price. Null means cached reads use the input price.
+  cacheReadPricePerM      Float?
+  /// Customer price. Null means cache writes use the input price.
+  cacheWritePricePerM     Float?
+  officialInputPricePerM  Float
+  officialOutputPricePerM Float
+  /// What you pay for a cached read. Null when it was left blank.
+  officialCacheReadPricePerM  Float?
+  /// What you pay to store a prompt in cache. Null when it was left blank.
+  officialCacheWritePricePerM Float?
+  enabled                 Boolean         @default(true)
+  createdAt               DateTime        @default(now())
+  freeForCustomers        Boolean         @default(false)
+  fallbacks               ModelFallback[]
+}
+
+model ModelFallback {
+  id           String   @id @default(cuid())
+  modelId      String
+  model        Model    @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  providerId   String
+  provider     Provider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  upstreamName String
+  priority     Int
+
+  @@unique([modelId, priority])
+  @@index([modelId])
+}
+
+model RequestLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiKeyId         String?
+  apiKey           ApiKey?  @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  model            String
+  endpoint         String
+  status           Int
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  /// Micro-dollars billed for this request.
+  costCredits      Int      @default(0)
+  latencyMs        Int      @default(0)
+  ttftMs           Int?
+  error            String?
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, model])
+  @@index([createdAt])
+  @@index([endpoint, createdAt])
+  @@index([model])
+}
+
+model Payment {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String
+  externalId   String?   @unique
+  orderId      String    @unique
+  amountUsd    Float
+  /// Micro-dollars added from the invoice, before a promo bonus.
+  credits      Int
+  /// Extra micro-dollars from a percent promo.
+  bonusCredits Int       @default(0)
+  status       String    @default("pending")
+  payUrl       String?
+  promoCode    String?
+  rawStatus    String?
+  address      String?
+  memo         String?
+  coin         String?
+  network      String?
+  cryptoAmount String?
+  /// On-chain transaction ids, JSON array.
+  txids        String?
+  paidUsd      Float?
+  createdAt    DateTime  @default(now())
+  creditedAt   DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PromoCode {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  type        String
+  value       Float
+  maxUses     Int?
+  uses        Int               @default(0)
+  active      Boolean           @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime          @default(now())
+  redemptions PromoRedemption[]
+}
+
+model PromoRedemption {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  promoCodeId String
+  promoCode   PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  status      String    @default("pending")
+  paymentId   String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, promoCodeId])
+  @@index([userId, status])
+}
+
+model Ticket {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String
+  status    String          @default("open")
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  messages  TicketMessage[]
+
+  @@index([userId])
+  @@index([updatedAt])
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  isAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([ticketId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+model EmailToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String?
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model RateEvent {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model WebhookReceipt {
+  id          String   @id @default(cuid())
+  fingerprint String   @unique
+  createdAt   DateTime @default(now())
+}
